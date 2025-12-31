@@ -1,0 +1,138 @@
+---
+title: "Inspecting individual gene patterns"
+author: "Ronja Rösner"
+date: "2025-12-29"
+output: html_document
+always_allow_html: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+# load general enviromnent package
+library("tidyverse")
+
+
+```
+
+## Data Import
+```{R import}
+# load a list of gene names
+load("data/rdata/experimental_design.rdata")
+# load the prepared clusters
+#load("data/rdata/cluster_data")
+# load the gost search results
+#load("data/rdata/gostres.rdata")
+```
+
+
+## Helper function
+For rendering the expression plot of any single gene in the dataset, a function was prepared. This function will take the following arguments:
+- gene_id: a string with a ENSEMBL gene id from the input table
+- data: a matrix with normalized read count values
+```{R function - render_geneplot}
+# function for rendering the gene expression plot for one gene.
+render_geneplot <- function(gene_id, data = counts_normalized, reset_par = TRUE) {
+  # reset plotting parameters to 1 row and 1 col, make new plot
+  if (reset_par == TRUE)
+  { par(mfrow = c(1, 1)) }
+  # get the data for the gene id from the normalized counts table
+  gene_data <- data[rownames(data) == gene_id]
+  
+  # save the gene expression plot into a variable
+  gene_plot <- recordPlot(
+    # plot the gene expression for this gene for both species at the nine sampling dates
+    PlotGroups(gene_data, edesign = metadata_design$edesign,
+             main = paste0("Gene expression for ", gene_id),
+             cex.main = 1.2,
+             col = c(7, 4)
+             )
+  )
+  # return the generated plot
+  return(gene_plot)
+}
+```
+
+
+## Inspecting Genes
+From the GO-Term results, the following genes were identified as possibly interesting:
+
+### [Cluster 1](https://biit.cs.ut.ee/gplink/l/a_RF69Wv8Qd)
+
+
+[**ENSGACG00000000743**](https://biit.cs.ut.ee/gplink/l/aQXQ6B3-3R7)
+
+Main GO-Terms:
+
+- cellular response to estrogen stimulus
+- response to estrogen
+- cellular response to hormone stimulus
+- response to hormone
+  
+```{R ENSGACG00000000743, echo = FALSE, fig.width = 8, fig.height = 6}
+render_geneplot("ENSGACG00000000743", data = counts_normalized)
+```
+
+
+[**ENSGACG00000005992**](https://biit.cs.ut.ee/gplink/l/alfEbH8l7Qn)
+
+Main GO-Terms
+
+- retinal cell apoptopic process
+- retinal cone cell apoptopic process
+  
+```{R ENSGACG00000005992, echo = FALSE, fig.width = 8, fig.height = 6}
+render_geneplot("ENSGACG00000005992", data = counts_normalized)
+```
+
+### [Cluster 6](https://biit.cs.ut.ee/gplink/l/aF5HLHn4OT)
+
+
+[**ENSGACG00000017467**](https://biit.cs.ut.ee/gplink/l/avq7rdVYxQc)
+
+Main GO-Terms:
+
+- cadherin binding
+- calcium ion binding
+- brain morphogenesis
+- regulation of neuronal action potential
+- regulation of nervous system process
+- excitatory postsynaptic potential
+  
+```{R ENSGACG00000017467, echo = FALSE, fig.width = 8, fig.height = 6}
+render_geneplot("ENSGACG00000017467", data = counts_normalized)
+```
+
+
+[**ENSGACG00000020815**](https://biit.cs.ut.ee/gplink/l/amGJtFfkvSe)
+
+Main GO-Terms:
+
+- sarcolemma
+- somatic muscle development
+- animal organ maturation
+- swim bladder inflation
+- swim bladder maturation
+- swim bladder development
+  
+```{R ENSGACG00000020815, echo = FALSE, fig.width = 8, fig.height = 6}
+render_geneplot("ENSGACG00000020815", data = counts_normalized)
+```
+
+
+```{R save_plots, include = FALSE}
+# save the plots to a single pdf
+pdf(file = "data/images/single_geneplots.pdf")
+render_geneplot("ENSGACG00000005992", data = counts_normalized)
+render_geneplot("ENSGACG00000000743", data = counts_normalized)
+render_geneplot("ENSGACG00000017467", data = counts_normalized)
+render_geneplot("ENSGACG00000020815", data = counts_normalized)
+dev.off()
+```
+
+```{R eval = FALSE, include = FALSE}
+# for rendering this file
+rmarkdown::render(input = "05_Individual_Genes.Rmd",
+                  output_format = "html_document",
+                  output_dir = "output")
+```

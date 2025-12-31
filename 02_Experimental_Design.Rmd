@@ -1,0 +1,121 @@
+---
+title: "Experimental Design"
+author: "Ronja Rösner"
+date: "2025-12-29"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+# load general enviromnent package
+library("tidyverse")
+# load specific packages
+library("edgeR")
+library("NOISeq")
+library("maSigPro")
+```
+
+## Data Import
+```{R import}
+# load the read count matrix
+counts_all <- read.delim("data/input/Counts_TimeSeries_FINS_All.txt", header = TRUE, stringsAsFactors = FALSE, check.names = FALSE, row.names = 1)
+# read the metadata table
+metadata_all <- read.delim("data/input/edesignFINS_July2017.txt", header = TRUE, stringsAsFactors = FALSE, check.names = FALSE, row.names = 1)
+```
+
+## Data Preparation
+```{R preparation}
+# create a DGEList object from the counts dataframe
+counts_dge <- DGEList(counts = counts_all)
+
+# filter to exclude genes where the counts per million KB are very low
+keep_rows <- rowSums(cpm(counts_dge) > 1) >= 51
+counts_dge <- counts_dge[keep_rows, , keep.lib.sizes = FALSE]
+# save filtered data as data frame
+counts_filtered <- as.data.frame(counts_dge$counts)
+# get the names of the filtered genes that are from the ENSEMBLE database
+gene_names <- rownames(counts_filtered)[startsWith(rownames(counts_filtered), "ENSG")]
+
+# data normalization to relate the reads to each other (using trimmed mean of M)
+counts_normalized <- tmm(counts_filtered, long = 1000, lc = 0)
+```
+
+## Experimental Design
+```{R}
+# check if the row names of the metadata match the column names of the count matrix
+unique(rownames(metadata_all) == colnames(counts_all))
+```
+
+```{R design_show, eval = FALSE}
+# make a design matrix
+metadata_design <- make.design.matrix(edesign = metadata_all, degree = 3)
+
+# fit a regression for each gene, calculate p-values to show significant differences between genes
+fit_regression <- p.vector(data = counts_normalized,
+                           design = metadata_design, 
+                           Q = 0.05, min.obs = 7,
+                           counts = TRUE)
+
+# find significant differences between groups
+fit_t <- T.fit(data = fit_regression,
+               step.method = "backward",
+               alfa = 0.01)
+
+# get genes with significant differences in the expression rate
+significant_genes <- get.siggenes(tstep = fit_t, rsq = 0.6, vars = "all")
+significant_groups <- get.siggenes(tstep = fit_t, rsq = 0.6, vars = "groups")
+```
+
+```{R design_do, echo = FALSE, include = FALSE}
+# make a design matrix
+metadata_design <- make.design.matrix(edesign = metadata_all, degree = 3)
+
+# fit a regression for each gene, calculate p-values to show significant differences between genes
+fit_regression <- p.vector(data = counts_normalized,
+                           design = metadata_design, 
+                           Q = 0.05, min.obs = 7,
+                           counts = TRUE)
+
+# find significant differences between groups
+fit_t <- T.fit(data = fit_regression,
+               step.method = "backward",
+               alfa = 0.01)
+
+# get genes with significant differences in the expression rate
+significant_genes <- get.siggenes(tstep = fit_t, rsq = 0.6, vars = "all")
+significant_groups <- get.siggenes(tstep = fit_t, rsq = 0.6, vars = "groups")
+```
+
+## Visualisation
+
+### Dendrogram
+```{R dendrogram, message = FALSE}
+# compute a distance matrix of the transposed normalized count dataframe
+distances <- dist(t(counts_normalized))
+# perform hierarchical clustering, then plot the result
+plot(hclust(distances),
+     main = "cluster dendrogram of normalized counts for Cottus observations",
+     labels = FALSE)
+```
+
+### Venn Diagram
+```{R venndiagram, message = FALSE}
+suma2Venn(significant_groups$summary)
+```
+
+
+```{R save_data, include=FALSE}
+# save relevant objects to a file for further processing
+save(counts_normalized,
+     significant_genes,
+     gene_names,
+     file = "data/rdata/experimental_design.rdata")
+```
+
+```{R eval = FALSE, include = FALSE}
+# for rendering this file
+rmarkdown::render(input = "02_Experimental_Design.Rmd",
+                  output_format = "html_document",
+                  output_dir = "output")
+```

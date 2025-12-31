@@ -2,6 +2,9 @@
 .DS_Store
 /*/.DS_Store
 
+# rdata files from pipeline
+/data/rdata/*.rdata
+
 # History files
 .Rhistory
 .Rapp.history

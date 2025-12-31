@@ -1,0 +1,140 @@
+---
+title: "Principal Component Analysis"
+author: "Ronja Rösner"
+date: "2025-12-29"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+# load general enviromnent package
+library("tidyverse")
+# DESeq2 is needed for the PCA
+library("DESeq2")
+```
+
+## Data Import
+```{R import}
+# load the read count matrix
+counts_all <- read.delim("data/input/Counts_TimeSeries_FINS_All.txt", header = TRUE, stringsAsFactors = FALSE, check.names = FALSE, row.names = 1)
+# read the metadata table
+metadata_all <- read.delim("data/input/edesignFINS_July2017.txt", header = TRUE, stringsAsFactors = FALSE, check.names = FALSE, row.names = 1)
+
+# add a column to the metadata table containing the species (either rhenanus or invasive)
+metadata_all$Species <- factor(
+  case_when(
+    metadata_all$RHE == 1 ~ "RHE",
+    metadata_all$INV == 1 ~ "INV",
+    TRUE ~ NA
+  ),
+  levels = c("RHE", "INV")
+)
+
+# add a column to the metadata table for the transformed month
+metadata_all$Time_alt <- factor(
+  case_when(
+    metadata_all$Time == 1 ~ "I",
+    metadata_all$Time == 88 ~ "II",
+    metadata_all$Time == 108 ~ "III",
+    metadata_all$Time == 139 ~ "IV",
+    metadata_all$Time == 160 ~ "V",
+    metadata_all$Time == 179 ~ "VI",
+    metadata_all$Time == 203 ~ "VII",
+    metadata_all$Time == 250 ~ "VIII",
+    metadata_all$Time == 297 ~ "IX",
+    TRUE ~ NA
+  ),
+  levels = c("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX")
+)
+
+# convert the sampling time to a factor
+metadata_all$Time <- as.factor(metadata_all$Time)
+
+# create a table with the target metadata for all sample numbers
+metadata_sample <- data.frame(row.names=colnames(counts_all), 
+                           species = metadata_all$Species,
+                           sample_time = metadata_all$Time,
+                           sample_time_alt = metadata_all$Time_alt)
+```
+
+## Data Preparation
+
+```{R preparation}
+# turn the data into a DESeq object
+counts_dds <- DESeqDataSetFromMatrix(countData = counts_all, 
+                            colData = metadata_sample, 
+                            design = ~ species + sample_time)
+
+# keep only those values that exist more than twice in the dataframe
+keep_rows <- rowSums(counts(counts_dds)) > 2
+counts_dds <- counts_dds[keep_rows,]
+
+# quality assessment
+# extract a matrix of normalized values using variance stabilization transform
+counts_rld <- vst(counts_dds)
+```
+
+## Principal Component Analysis
+First, a function is prepared to perform and render the PCA for any desired attribute. 
+```{R pca_function}
+# function for rendering the PCA plot for any parsable attribute
+render_pca <- function(rld, condition, 
+                       legend_title = str_to_title(condition), 
+                       plot_title = paste0("Principal Component Analysis for Cottus, by ", condition)
+                       ) {
+  # perform a PCA on the supplied data
+  pca_plot <- plotPCA(rld, intgroup = condition, returnData = TRUE)
+  
+  # transform the percentage
+  percent_var <- round(100 * attr(pca_plot, "percentVar"))
+  
+  # generate and save the final PCA plot
+  final_plot <- ggplot(pca_plot, aes(x = PC1, y = PC2, color = get(condition))) +
+    geom_point(size = 3) +
+    labs(x = paste0("PC1: ", percent_var[1], "% variance"),
+         y = paste0("PC2: ", percent_var[2], "% variance"),
+         color = legend_title,
+         title = plot_title) +
+    theme_bw()
+  
+  # save the original PCA and the final plot in a list and return it
+  out_list <- list(
+    pca = pca_plot,
+    plot = final_plot
+  )
+  
+  return(out_list)
+}
+```
+
+### PCA I: Species
+```{R pca_1}
+pca_species <- render_pca(counts_rld, "species", 
+                       legend_title = "Population",
+                       plot_title = paste0("Principal Component Analysis for Cottus, by population"))
+# display the plot
+pca_species$plot
+```
+
+### PCA II: Sampling Time
+```{R pca_2, out.width='85%'}
+pca_time <- render_pca(counts_rld, "sample_time", 
+                       legend_title = "Days from\nfirst sampling",
+                       plot_title = paste0("Principal Component Analysis for Cottus, by sampling time (starting in April 2017)"))
+# display the plot
+pca_time$plot
+```
+
+## Save Output
+```{R output}
+ggsave("data/images/PCA_plot_by_population.png", pca_species$plot, width = 12, height = 8)
+ggsave("data/images/PCA_plot_by_time.png", pca_time$plot, width = 12, height = 8)
+```
+
+```{R eval = FALSE, include = FALSE}
+# for rendering this file
+rmarkdown::render(input = "01_PCA.Rmd",
+                  output_format = "html_document",
+                  output_dir = "output")
+```

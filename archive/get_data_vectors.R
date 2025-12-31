@@ -1,0 +1,28 @@
+sample_species <-c("RHE", "RHE", "RHE", "INV", "INV", "INV", "INV", "INV", 
+                    "RHE", "INV", "INV", "INV", "INV", "INV", "INV", "INV", 
+                    "RHE", "INV", "RHE", "RHE", "RHE", "RHE", "RHE", "INV", 
+                    "INV", "INV", "INV", "INV", "INV", "INV", "RHE", "RHE", 
+                    "RHE", "RHE", "INV", "RHE", "RHE", "RHE", "RHE", "RHE", 
+                    "INV", "RHE", "RHE", "INV", "INV", "INV", "INV", "INV", 
+                    "INV", "INV", "INV", "INV", "INV", "INV", "INV", "INV", 
+                    "RHE", "RHE", "RHE", "RHE", "RHE", "RHE", "RHE", "RHE", 
+                    "RHE", "RHE", "RHE", "RHE", "RHE", "INV", "INV", "INV", 
+                    "INV", "RHE", "RHE", "RHE", "RHE", "RHE", "RHE", "RHE", 
+                    "INV", "INV", "INV", "INV", "INV", "INV", "RHE", "INV", 
+                    "RHE", "RHE", "RHE", "RHE", "RHE", "RHE", "RHE", "INV", 
+                    "INV", "INV", "INV", "INV", "INV", "RHE", "RHE")
+
+sample_month <- c("V", "V", "V", "V", "V", "V", "V", "V", "I", "V", 
+                     "VI", "VI", "I", "VI", "VI", "VI", "VI", "I", "VI",
+                     "VI", "VI", "VI", "VI", "VII", "VII", "VII", "I", 
+                     "VII", "VII", "VII", "VII", "VII", "VII", "VII", 
+                     "I", "VII", "VIII", "VIII", "VIII", "VIII", "I", 
+                     "VIII","VIII", "VIII", "VIII", "VIII", "I", "VIII",
+                     "VIII", "VIII", "IX", "IX", "IX", "IX", "IX",  "IX",
+                     "IX", "IX", "IX", "IX", "IX", "II", "II", "II", "II",
+                     "II", "II", "II", "I", "II", "II", "II", "II", "I", 
+                     "III", "III", "III", "III", "III", "III", "III", 
+                     "III", "III", "III", "III", "III", "I", "III", "IV", 
+                     "IV", "IV", "IV", "IV", "IV", "I", "IV", "IV", "IV", 
+                     "IV", "IV", "IV", "V", "I")
+

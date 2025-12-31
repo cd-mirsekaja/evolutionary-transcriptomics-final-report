@@ -1,0 +1,158 @@
+---
+title: "GO-Term Analysis via g:Profiler package"
+author: "Ronja Rösner"
+date: "2025-12-29"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+# load general enviromnent package
+library("tidyverse")
+# load package for interacting with GOterm database
+library("gprofiler2")
+```
+
+## Data Import
+```{R import}
+# load a list of gene names
+load("data/rdata/experimental_design.rdata")
+# load the prepared clusters
+load("data/rdata/cluster_data.rdata")
+```
+
+There is  a g:Profiler package available for R. This can be used to query the database directly, using the objects in the workspace.
+
+## Querying
+
+### Function: Query one cluster
+To make querying the database easier, a function was written that does this for a single query.
+This function takes the following arguments:
+- cluster_genes: a vector of strings that contains gene names OR a list of those vectors
+- background_genes: a vector of strings that contains gene names
+- cluster_name: a string that contains the cluster name
+- filter_background: a boolean to determine if the query genes should be filtered out of the background
+- multi_query: a boolean indicating whether the input is a list of queries or a single query
+
+```{R function - gost_query}
+gost_query <- function(cluster_genes, background_genes, 
+                       filter_background = FALSE,
+                       multi_query = FALSE) {
+  
+  if (filter_background == TRUE) {
+    # filter the query genes out of the background
+    background_genes <- background_genes[!background_genes %in% cluster_genes]
+  }
+  
+  # get the result from g:Profiler
+  gost_result <- gost(cluster_genes,
+                      multi_query = multi_query,
+                      organism = "gaculeatus",
+                      correction_method = "gSCS",
+                      highlight = FALSE,
+                      significant = FALSE,
+                      domain_scope = "custom",
+                      custom_bg = background_genes)
+  
+  return(gost_result)
+}
+```
+
+### Function: Query multiple clusters
+Next, a function is needed to query the database for all clusters of one K, using the single query function from before.
+```{R function - gost_all_clusters, message = FALSE}
+gost_k_clusters <- function(clusters, background_genes,
+                              filter_background = FALSE) {
+  
+  gost_results <- list()
+  cluster_nr <- 1
+  for (cluster_genes in clusters$cluster_genes_EMSEMBL){
+    cluster_name <- paste0("Cluster_", cluster_nr)
+    
+    print(paste0("Querying g:Profiler for ", cluster_name, "..."))
+    
+    gost_results[[cluster_name]] <- gost_query(
+      cluster_genes, background_genes,
+      filter_background = filter_background)
+    
+    cluster_nr <- cluster_nr + 1
+  }
+  
+  return(gost_results)
+}
+```
+
+### Get results
+These two function combined can then be used to fetch data for all clusters in each clustering method and each k.
+```{R gost_results}
+# fetch hclust data
+gostres <- list()
+
+for (k in k_names) {
+  print(paste0(format(Sys.time(), "%Y-%m-%d %H:%M:%S"), " - Now fetching data for hclust, ", k, "..."))
+  # fill list with single queries
+  gostres$hclust[[k]] <- gost_k_clusters(clusters$hclust[[k]], gene_names)
+  # fill list with multi queries
+  print(paste0("Querying g:Profiler for all clusters..."))
+  gostres$hclust[[k]]$multi <- gost_query(clusters$hclust[[k]]$cluster_genes_EMSEMBL,
+                                   gene_names, multi_query = TRUE)
+}
+
+```
+
+## Visualisation
+The fetched data can be visualised in manhattan-like plots, similar to how they appear on the website. The code below does this for every single cluster and for the multi clusters.
+```{R view_multiplots}
+# generate and save both interactive and static manhattan-like plots
+gostres_plots <- list()
+for (k in k_names) {
+  # get manhattan-like plots for every single cluster
+  cluster_names <- names(gostres$hclust[[k]])[names(gostres$hclust[[k]]) != "multi"]
+  for (cluster in cluster_names) {
+    # interactive single plots
+    gostres_plots$hclust$interactive[[k]][[cluster]] <- gostplot(gostres$hclust[[k]][[cluster]], 
+                                                              capped = TRUE, interactive = TRUE) %>% plotly::layout(title = paste0("HCLUST ", k, ": ", cluster))
+    # static single plots
+    gostres_plots$hclust$static[[k]][[cluster]] <- gostplot(gostres$hclust[[k]][[cluster]], 
+                                                              capped = TRUE, interactive = FALSE) + labs(title = paste0("HCLUST ", k, ": ", cluster))
+    
+  }
+  # get manhattan-like plots for the multiqueries
+  gostres_plots$hclust$interactive[[k]]$multi <- gostplot(gostres$hclust[[k]]$multi, capped = TRUE, interactive = TRUE)
+  gostres_plots$hclust$static[[k]]$multi <- gostplot(gostres$hclust[[k]]$multi, capped = TRUE, interactive = FALSE)
+}
+```
+
+
+### hClust, k = 6
+Since a k of 6 seems to produce the best clustering, those are looked at in more detail. First, the results of the multi query:
+```{R hclust_k6_visualise, echo = FALSE}
+gostres_plots$hclust$interactive$k6$multi
+```
+
+Then, the individual plot for the clusters 1 and 6:
+```{R hclust_k6_visualise_individual, echo = FALSE}
+gostres_plots$hclust$interactive$k6$Cluster_1
+gostres_plots$hclust$interactive$k6$Cluster_6
+```
+
+
+```{R save_plots, include = FALSE}
+# save static plots as PDFs
+for (k in k_names) {
+    file_name <- paste0("data/images/gostplots_hclust_", k, ".pdf")
+    ggsave(file_name, gostres_plots$hclust$static[[k]])
+}
+
+# save data to rdata file
+save(gostres, gostres_plots,
+     file = "data/rdata/gostres.rdata")
+```
+
+```{R eval = FALSE, include = FALSE}
+# for rendering this file
+rmarkdown::render(input = "04-2_GO-Terms.Rmd",
+                  output_format = "html_document",
+                  output_dir = "output")
+```

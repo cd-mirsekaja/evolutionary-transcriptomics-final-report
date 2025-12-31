@@ -1,0 +1,85 @@
+---
+title: "GO-Term Analysis via g:Profiler website"
+author: "Ronja Rösner"
+date: "2025-12-29"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+# load general enviromnent package
+library("tidyverse")
+
+```
+
+## Data Import
+```{R import}
+# load a list of gene names
+load("data/rdata/experimental_design.rdata")
+# load the prepared clusters
+load("data/rdata/cluster_data.rdata")
+```
+
+
+## File Preparation
+A function is prepared that will save three text files for a given cluster:
+- a background file with all possible gene names
+- a background file that is filtered for the genes in the cluster
+- a query file with the gene names from the cluster
+```{R function - gprofiler_files}
+get_gost_files <- function(cluster_genes, background_genes,
+                           cluster_nr, cluster_method, k) {
+  # generate the cluster name
+  cluster_name <- paste0("Cluster_", cluster_nr)
+  
+  # create output folder
+  dir_path <- paste0("data/queries_gprofiler/", cluster_method, "-k", k, "-", str_to_lower(cluster_name))
+  dir.create(dir_path, showWarnings = FALSE)
+  
+  # get the full background genes
+  gost_bg <- background_genes
+  file_bg <- paste("genes", cluster_method, "k", k, cluster_name, "bg.txt", sep = "_")
+  
+  # get the background genes, filtered for query genes
+  gost_bg_filtered <- background_genes[!background_genes %in% cluster_genes]
+  file_bg_filtered <- paste("genes", cluster_method, "k", k, cluster_name, "bg_filtered.txt", sep = "_")
+  
+  # set the name for the query file
+  file_query <- paste("genes", cluster_method, "k", k, cluster_name, "query.txt", sep = "_")
+  
+  # save the two gene name files
+  cat(cluster_genes, 
+      file = paste0(dir_path, "/", file_query))
+  cat(gost_bg, 
+      file = paste0(dir_path, "/", file_bg))
+  cat(gost_bg_filtered, 
+      file = paste0(dir_path, "/", file_bg_filtered))
+  
+  # print success message to the console
+  print(paste0("Query and background files for ", cluster_name, " saved to ", dir_path, "."))
+}
+```
+
+From running the clustering multiple times, 6 clusters reliably show the best results.
+Thus, the function above can be looped over those clusters to get the g:Profiler input files for them.
+```{R get_files_hclust}
+cluster_nr <- 1
+for (cluster_genes in clusters$hclust$k6$cluster_genes_EMSEMBL){
+  get_gost_files(cluster_genes, gene_names,
+                 cluster_nr, "hclust", 6)
+  cluster_nr <- cluster_nr + 1
+}
+
+```
+
+## Querying
+These files can then be used to query the database on [the g:Profiler website](https://biit.cs.ut.ee/gprofiler/gost).
+To do this, the query must be pasted into the 'Query' field. Then, under Advanced options, the statistical domain scope must be set to Custom. The background can then be pasted into the custom background field.
+
+```{R eval = FALSE, include = FALSE}
+# for rendering this file
+rmarkdown::render(input = "04-1_GO-Terms.Rmd",
+                  output_format = "html_document",
+                  output_dir = "output")
+```

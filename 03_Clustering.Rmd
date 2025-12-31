@@ -1,0 +1,106 @@
+---
+title: "Gene Clustering"
+author: "Ronja Rösner"
+date: "2025-12-29"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+# load general enviromnent package
+library("tidyverse")
+# load specific packages
+library("DESeq2")
+library("edgeR")
+library("NOISeq")
+library("maSigPro")
+```
+
+## Data Import
+```{R import}
+# load significant genes
+load("data/rdata/experimental_design.rdata")
+```
+
+
+## Clustering Function
+```{R function - clustering}
+get_cluster_data <- function(data, cluster_method, k = 9, min_obs = 3) {
+  # perform clustering with specified parameters
+  cluster_data <- see.genes(data$sig.genes,
+                        cluster.method = cluster_method,
+                        k = k,
+                        min.obs = min_obs
+                        )
+  
+  # get two lists of genes with their associated clusters (all; filtered by ENSEMBL only)
+  cluster_genes <- list()
+  cluster_genes_filtered <- list()
+  for (cluster_id in 1:k) {
+    # make a string for the cluster name
+    cluster_id_str <- paste0("Cluster_", cluster_id)
+    # extract the gene names from the current cluster
+    gene_names <- names(cluster_data$cut[cluster_data$cut == cluster_id])
+    gene_names_filtered <- gene_names[startsWith(gene_names, "ENSG")]
+    # save the gene names for the current cluster into a list
+    cluster_current <- list(gene_names)
+    # filter out all gene IDs that are not Ensembl IDs
+    cluster_filtered <- list(gene_names_filtered)
+    
+    # set the name of the current cluster list
+    cluster_current <- setNames(as.list(cluster_current), cluster_id_str)
+    cluster_filtered <- setNames(as.list(cluster_filtered), cluster_id_str)
+    
+    # concatenate the current cluster gene list to the master list
+    cluster_genes <- c(cluster_genes, cluster_current)
+    cluster_genes_filtered <- c(cluster_genes_filtered, cluster_filtered)
+    
+  }
+  
+  # return the cluster data and two gene lists
+  out_list <- list(
+    cluster_data = cluster_data,
+    cluster_genes_ALL = cluster_genes,
+    cluster_genes_EMSEMBL = cluster_genes_filtered
+  )
+  
+  return(out_list)
+}
+```
+
+## Hierarchical Clustering
+Multiple runs of hierarchical clustering using different different values for k are performed. The resulting plots are saved to separate PDF files.
+```{R hclust}
+# prepare empty list
+clusters <- list()
+# prepare vector with desired k values
+k_values <- 3:9
+k_names <- paste0("k", k_values)
+
+# loop over all desired k values and save the results
+for (k in k_values) {
+  k_name <- paste0("k", k)
+  file_path <- paste0("data/images/clusterplots_hclust_k", k, ".pdf")
+  pdf(file = file_path)
+  clusters$hclust[[k_name]] <- get_cluster_data(significant_genes, "hclust", k = k)
+  dev.off()
+}
+```
+
+Of these, K = 6 shows the best results.
+![ ](data/images/clusterplots_hclust_k6.pdf){width=100% height=750}
+
+```{R save_data, include=FALSE}
+# save the generated clusters to a file
+save(clusters, k_names,
+     file = "data/rdata/cluster_data.rdata")
+```
+
+
+```{R eval = FALSE, include = FALSE}
+# for rendering this file
+rmarkdown::render(input = "03_Clustering.Rmd",
+                  output_format = "html_document",
+                  output_dir = "output")
+```
